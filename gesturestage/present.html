@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GestureStage — Present</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0f; overflow: hidden; height: 100vh; }
+
+    #present-canvas {
+      position: fixed; inset: 0;
+      width: 100vw; height: 100vh; display: block;
+    }
+
+    /* ── Top bar ── */
+    .present-topbar {
+      position: fixed; top: 0; left: 0; right: 0;
+      padding: 0.75rem 1.5rem;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 100;
+      background: linear-gradient(to bottom, rgba(10,10,15,0.95) 60%, transparent);
+    }
+    .present-logo { font-size: 1.05rem; font-weight: 700; color: #6c63ff; }
+    .present-logo span { color: #fff; }
+    .present-project-name {
+      font-size: 0.82rem; color: #a0a0b0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      max-width: 300px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+
+    /* ── Manual control panel ── */
+    .manual-panel {
+      position: fixed; top: 60px; right: 1.25rem;
+      width: 260px;
+      background: rgba(26,26,46,0.97);
+      border: 1px solid rgba(108,99,255,0.4);
+      border-radius: 14px; z-index: 200;
+      transition: width 0.25s ease, height 0.25s ease, border-radius 0.25s;
+      overflow: hidden;
+    }
+    .manual-panel.collapsed {
+      width: 44px; height: 44px; border-radius: 10px;
+    }
+    .manual-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid rgba(108,99,255,0.2);
+      cursor: pointer; user-select: none;
+    }
+    .manual-header-title {
+      font-size: 0.75rem; font-weight: 600; color: #6c63ff;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .manual-toggle-icon { font-size: 0.85rem; color: #a0a0b0; }
+    .manual-panel.collapsed .manual-body          { display: none; }
+    .manual-panel.collapsed .manual-header-title  { display: none; }
+    .manual-panel.collapsed .manual-toggle-icon   { margin: 0 auto; }
+
+    .manual-body {
+      padding: 0.875rem; display: flex;
+      flex-direction: column; gap: 0.75rem;
+      max-height: calc(100vh - 120px); overflow-y: auto;
+    }
+
+    .ctrl-label {
+      font-size: 0.67rem; text-transform: uppercase;
+      letter-spacing: 0.5px; color: #a0a0b0;
+      margin-bottom: 0.3rem; font-weight: 500;
+    }
+
+    /* Rotation grid */
+    .rotate-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 0.3rem;
+    }
+    .ctrl-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(108,99,255,0.25);
+      border-radius: 8px; color: #fff; font-size: 0.85rem;
+      padding: 0.45rem; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      display: flex; align-items: center; justify-content: center;
+      user-select: none;
+    }
+    .ctrl-btn:hover  { background: rgba(108,99,255,0.2); border-color: #6c63ff; }
+    .ctrl-btn:active { transform: scale(0.92); background: rgba(108,99,255,0.35); }
+    .ctrl-btn.active-state { background: rgba(108,99,255,0.3); border-color: #6c63ff; }
+
+    /* Zoom */
+    .zoom-row { display: flex; align-items: center; gap: 0.5rem; }
+    .zoom-row input[type=range] { flex: 1; accent-color: #6c63ff; }
+    .zoom-row span { font-size: 0.72rem; color: #a0a0b0; min-width: 16px; text-align: center; }
+
+    /* Parts list */
+    .parts-scroll {
+      max-height: 160px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 0.3rem;
+    }
+    .part-btn {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.4rem 0.55rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid transparent; border-radius: 7px;
+      cursor: pointer; transition: all 0.15s;
+      font-size: 0.78rem; color: #e0e0f0; text-align: left;
+    }
+    .part-btn:hover  { background: rgba(108,99,255,0.12); border-color: rgba(108,99,255,0.3); }
+    .part-btn.active { background: rgba(108,99,255,0.2);  border-color: #6c63ff; color: #fff; }
+    .part-btn-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: #6c63ff; }
+    .part-btn-dot.locked { background: #f87171; }
+
+    /* Speed */
+    .speed-row { display: flex; gap: 0.3rem; }
+    .speed-btn {
+      flex: 1; font-size: 0.7rem; padding: 0.38rem 0.2rem;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(108,99,255,0.2);
+      border-radius: 6px; color: #a0a0b0; cursor: pointer;
+      transition: all 0.15s; text-align: center;
+    }
+    .speed-btn:hover  { border-color: #6c63ff; color: #fff; }
+    .speed-btn.active { background: rgba(108,99,255,0.25); border-color: #6c63ff; color: #fff; }
+
+    /* ── Webcam overlay ── */
+    .webcam-overlay {
+      position: fixed; bottom: 5rem; left: 1.25rem;
+      width: 200px; height: 150px; border-radius: 12px;
+      overflow: hidden; border: 2px solid rgba(108,99,255,0.4);
+      z-index: 100; background: #000;
+      transition: width 0.2s, height 0.2s, border-radius 0.2s;
+    }
+    .webcam-overlay.hidden-cam {
+      width: 44px; height: 44px; border-radius: 10px;
+    }
+    #present-video {
+      width: 100%; height: 100%;
+      object-fit: cover; transform: scaleX(-1); display: block;
+    }
+    #present-landmark-canvas {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%; transform: scaleX(-1);
+    }
+    .webcam-badge {
+      position: absolute; bottom: 0.3rem; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(108,99,255,0.9); border-radius: 20px;
+      padding: 0.15rem 0.55rem; font-size: 0.65rem;
+      font-weight: 600; color: #fff; white-space: nowrap;
+      opacity: 0; transition: opacity 0.2s;
+    }
+    .webcam-badge.visible { opacity: 1; }
+    .cam-start-overlay {
+      position: absolute; inset: 0;
+      background: rgba(10,10,15,0.92);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 0.3rem; cursor: pointer;
+    }
+    .cam-start-overlay p  { font-size: 0.63rem; color: #a0a0b0; }
+    .cam-start-overlay:hover { background: rgba(108,99,255,0.15); }
+
+    /* ── Explanation card ── */
+    .explanation-card {
+      position: fixed; bottom: 5rem; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      width: 440px; max-width: calc(100vw - 3rem);
+      background: rgba(26,26,46,0.98);
+      border: 1px solid #6c63ff; border-radius: 16px;
+      padding: 1.25rem 1.5rem; z-index: 100;
+      opacity: 0; transition: opacity 0.28s ease, transform 0.28s ease;
+      pointer-events: none;
+      /* Don't cover webcam on left */
+      margin-left: 120px;
+    }
+    .explanation-card.visible {
+      opacity: 1; transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    .exp-close {
+      position: absolute; top: 0.7rem; right: 0.875rem;
+      background: none; border: none; color: #a0a0b0;
+      cursor: pointer; font-size: 1rem; line-height: 1;
+      transition: color 0.15s;
+    }
+    .exp-close:hover { color: #fff; }
+    .exp-part-name {
+      font-size: 0.68rem; text-transform: uppercase;
+      letter-spacing: 0.5px; color: #6c63ff;
+      margin-bottom: 0.4rem; font-weight: 600;
+    }
+    .exp-text { font-size: 0.93rem; color: #fff; line-height: 1.65; }
+    .exp-source { font-size: 0.68rem; color: #a0a0b0; margin-top: 0.5rem; }
+    .exp-ai-badge {
+      display: inline-block; font-size: 0.62rem;
+      padding: 0.1rem 0.4rem;
+      background: rgba(108,99,255,0.2); color: #6c63ff;
+      border-radius: 4px; margin-left: 0.3rem;
+    }
+    /* TTS speaking dots */
+    .speaking-dots { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; }
+    .speaking-dots span {
+      width: 4px; height: 4px; border-radius: 50%;
+      background: #6c63ff; animation: bounce 0.8s infinite;
+    }
+    .speaking-dots span:nth-child(2) { animation-delay: 0.15s; }
+    .speaking-dots span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes bounce {
+      0%,80%,100% { transform: translateY(0); opacity: 0.4; }
+      40%          { transform: translateY(-4px); opacity: 1; }
+    }
+
+    /* ── Bottom hint bar ── */
+    .gesture-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(26,26,46,0.93);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(108,99,255,0.2);
+      padding: 0.5rem 1.5rem;
+      display: flex; align-items: center; gap: 1.75rem;
+      z-index: 100; flex-wrap: wrap;
+    }
+    .hint {
+      display: flex; align-items: center; gap: 0.3rem;
+      font-size: 0.76rem; color: #a0a0b0;
+      transition: color 0.15s;
+    }
+    .hint.active-hint { color: #6c63ff; font-weight: 600; }
+    .bar-right { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; }
+    .mode-pill {
+      font-size: 0.72rem; padding: 0.2rem 0.65rem;
+      background: rgba(108,99,255,0.15); color: #8d87ff;
+      border: 1px solid rgba(108,99,255,0.3); border-radius: 20px;
+    }
+
+    /* ── Mute button ── */
+    .mute-btn {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px; color: #a0a0b0;
+      font-size: 0.78rem; padding: 0.3rem 0.6rem;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .mute-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    .mute-btn.muted { color: #f87171; border-color: rgba(248,113,113,0.3); }
+  </style>
+</head>
+<body>
+
+  <script src="./js/config.js"></script>
+  <canvas id="present-canvas"></canvas>
+
+  <!-- Top bar -->
+  <div class="present-topbar">
+    <div class="present-logo">Gesture<span>Stage</span></div>
+    <div class="present-project-name" id="present-project-name"></div>
+    <div class="topbar-right">
+      <button class="mute-btn" id="mute-btn" title="Mute/unmute voice">🔊 Voice</button>
+      <a href="share.html" class="btn btn-secondary"
+        style="font-size:0.76rem;padding:0.32rem 0.8rem;">Share & QR</a>
+      <a href="practice.html" class="btn btn-secondary"
+        style="font-size:0.76rem;padding:0.32rem 0.8rem;">← Practice</a>
+    </div>
+  </div>
+
+  <!-- Manual control panel -->
+  <div class="manual-panel" id="manual-panel">
+    <div class="manual-header" onclick="togglePanel()">
+      <span class="manual-header-title">🎮 Controls</span>
+      <span class="manual-toggle-icon" id="panel-arrow">▴</span>
+    </div>
+    <div class="manual-body">
+
+      <!-- Rotation -->
+      <div>
+        <div class="ctrl-label">Rotate model</div>
+        <div class="rotate-grid">
+          <div></div>
+          <button class="ctrl-btn" id="btn-up"
+            onmousedown="startRotate('up')" onmouseup="stopRotate()"
+            ontouchstart="startRotate('up')" ontouchend="stopRotate()">▲</button>
+          <div></div>
+          <button class="ctrl-btn" id="btn-left"
+            onmousedown="startRotate('left')" onmouseup="stopRotate()"
+            ontouchstart="startRotate('left')" ontouchend="stopRotate()">◀</button>
+          <button class="ctrl-btn" id="btn-auto" onclick="toggleAutoRotate()">⟳ Auto</button>
+          <button class="ctrl-btn" id="btn-right"
+            onmousedown="startRotate('right')" onmouseup="stopRotate()"
+            ontouchstart="startRotate('right')" ontouchend="stopRotate()">▶</button>
+          <div></div>
+          <button class="ctrl-btn" id="btn-down"
+            onmousedown="startRotate('down')" onmouseup="stopRotate()"
+            ontouchstart="startRotate('down')" ontouchend="stopRotate()">▼</button>
+          <div></div>
+          <button class="ctrl-btn" style="grid-column:span 3;font-size:0.76rem;"
+            onclick="resetView()">↺ Reset view</button>
+        </div>
+      </div>
+
+      <!-- Speed -->
+      <div>
+        <div class="ctrl-label">Auto-rotate speed</div>
+        <div class="speed-row">
+          <div class="speed-btn" onclick="setSpeed('slow',this)">Slow</div>
+          <div class="speed-btn active" onclick="setSpeed('medium',this)">Medium</div>
+          <div class="speed-btn" onclick="setSpeed('fast',this)">Fast</div>
+        </div>
+      </div>
+
+      <!-- Zoom -->
+      <div>
+        <div class="ctrl-label">Zoom</div>
+        <div class="zoom-row">
+          <span>−</span>
+          <input type="range" id="zoom-slider" min="1" max="15" value="4" step="0.1"
+            oninput="handleZoomSlider(this.value)" />
+          <span>+</span>
+        </div>
+      </div>
+
+      <!-- Parts -->
+      <div>
+        <div class="ctrl-label">Jump to part</div>
+        <div class="parts-scroll" id="manual-parts-list">
+          <div style="font-size:0.75rem;color:#a0a0b0;text-align:center;padding:0.5rem;">
+            No parts annotated yet
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Explanation card -->
+  <div class="explanation-card" id="explanation-card">
+    <button class="exp-close" onclick="hideExplanation()">✕</button>
+    <div class="exp-part-name" id="exp-part-name"></div>
+    <div class="exp-text"      id="exp-text"></div>
+    <div class="exp-source"    id="exp-source"></div>
+  </div>
+
+  <!-- Webcam overlay -->
+  <div class="webcam-overlay" id="webcam-overlay">
+    <video id="present-video" autoplay playsinline></video>
+    <canvas id="present-landmark-canvas"></canvas>
+    <div class="webcam-badge" id="webcam-badge"></div>
+    <div class="cam-start-overlay" id="cam-start-overlay" onclick="startCamera()">
+      <span style="font-size:1.25rem;">📷</span>
+      <p>Enable gestures</p>
+    </div>
+  </div>
+
+  <!-- Bottom hint bar -->
+  <div class="gesture-bar">
+    <div class="hint" id="hint-POINT">👆 Point — select</div>
+    <div class="hint" id="hint-FIST">✊ Fist — rotate</div>
+    <div class="hint" id="hint-PINCH">🤏 Pinch — zoom</div>
+    <div class="hint" id="hint-OPEN_PALM">🖐️ Palm — pause</div>
+    <div class="bar-right">
+      <span class="mode-pill" id="mode-indicator">🎮 Manual mode</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import { loadProject, loadModelData }              from './js/storage.js';
+    import { createScene }                             from './js/three-setup.js';
+    import { loadModel, highlightMesh, unhighlightMesh } from './js/model-loader.js';
+    import { createHandTracker }                       from './js/mediapipe-setup.js';
+    import { getAIExplanation }                        from './js/ai-helper.js';
+    import * as THREE from 'three';
+
+    // ── Project ──
+    const project = loadProject();
+    if (!project) { window.location.href = 'index.html'; }
+    document.getElementById('present-project-name').textContent =
+      project.projectName + (project.studentName ? ' — ' + project.studentName : '');
+
+    const partsMap = {};
+    (project.parts || []).forEach(p => { partsMap[p.name] = p; });
+
+    // ── Scene ──
+    const canvas = document.getElementById('present-canvas');
+    const { scene, camera, controls, fitCameraToModel, setAnimateCallback } = createScene(canvas);
+    controls.enabled = false;
+
+    let allMeshes      = [];
+    let highlighted    = null;
+    let modelGroup     = null;
+    let defaultCamPos  = new THREE.Vector3(0, 1, 4);
+
+    async function loadScene() {
+      let source;
+      if (project.modelType === 'upload') {
+        const buf = await loadModelData();
+        if (!buf) { alert('Model not found. Please go back and re-select.'); return; }
+        source = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }));
+      } else {
+        source = project.modelUrl;
+      }
+      try {
+        const { model, meshes, box } = await loadModel(scene, source, () => {});
+        allMeshes  = meshes;
+        modelGroup = model;
+        fitCameraToModel(box);
+        defaultCamPos = camera.position.clone();
+        renderManualParts();
+      } catch (err) {
+        console.error('Model load error:', err);
+      }
+    }
+    loadScene();
+
+    // ── Highlight helpers ──
+    function doHighlight(mesh) {
+      if (highlighted) unhighlightMesh(highlighted);
+      highlightMesh(mesh);
+      highlighted = mesh;
+    }
+
+    // ── Auto-rotate state ──
+    let isRotating      = true;
+    let rotateSpeed     = 0.004;
+    const TILT_MAX      = 0.5;
+    let autoTiltDir     = 1;
+    let manualRotateDir = null;
+    const MANUAL_SPEED  = 0.04;
+
+    // ── Voice / mute ──
+    let voiceMuted = false;
+    const muteBtn  = document.getElementById('mute-btn');
+    muteBtn.addEventListener('click', () => {
+      voiceMuted = !voiceMuted;
+      muteBtn.textContent = voiceMuted ? '🔇 Muted' : '🔊 Voice';
+      muteBtn.classList.toggle('muted', voiceMuted);
+      if (voiceMuted) window.speechSynthesis?.cancel();
+    });
+
+    // ── Animation loop ──
+    setAnimateCallback(() => {
+      if (!modelGroup) return;
+
+      if (isRotating) {
+        modelGroup.rotation.y += rotateSpeed;
+        modelGroup.rotation.x += 0.002 * autoTiltDir;
+        if (modelGroup.rotation.x >  TILT_MAX) autoTiltDir = -1;
+        if (modelGroup.rotation.x < -TILT_MAX) autoTiltDir =  1;
+      }
+      if (manualRotateDir) {
+        if (manualRotateDir === 'left')  modelGroup.rotation.y -= MANUAL_SPEED;
+        if (manualRotateDir === 'right') modelGroup.rotation.y += MANUAL_SPEED;
+        if (manualRotateDir === 'up')    modelGroup.rotation.x -= MANUAL_SPEED;
+        if (manualRotateDir === 'down')  modelGroup.rotation.x += MANUAL_SPEED;
+        modelGroup.rotation.x = Math.max(-Math.PI * 0.75,
+                                 Math.min( Math.PI * 0.75, modelGroup.rotation.x));
+      }
+      if (lastLandmarks && currentGesture) {
+        if (currentGesture === 'FIST')  handleGestureRotate(lastLandmarks);
+        if (currentGesture === 'PINCH') handleGestureZoom(lastLandmarks);
+        if (currentGesture === 'POINT') handlePoint();
+      }
+    });
+
+    // ── Manual panel controls ──
+    window.togglePanel = function() {
+      const panel = document.getElementById('manual-panel');
+      const arrow = document.getElementById('panel-arrow');
+      panel.classList.toggle('collapsed');
+      arrow.textContent = panel.classList.contains('collapsed') ? '▾' : '▴';
+    };
+
+    window.toggleAutoRotate = function() {
+      isRotating = !isRotating;
+      const btn = document.getElementById('btn-auto');
+      btn.classList.toggle('active-state', isRotating);
+      btn.textContent = isRotating ? '⏸ Pause' : '⟳ Auto';
+      document.getElementById('mode-indicator').textContent =
+        isRotating ? '⟳ Auto-rotating' : '🎮 Manual mode';
+    };
+
+    window.startRotate = function(dir) {
+      isRotating = false;
+      document.getElementById('btn-auto').textContent = '⟳ Auto';
+      document.getElementById('btn-auto').classList.remove('active-state');
+      manualRotateDir = dir;
+      ['up','down','left','right'].forEach(d =>
+        document.getElementById('btn-' + d)?.classList.toggle('active-state', d === dir));
+    };
+
+    window.stopRotate = function() {
+      manualRotateDir = null;
+      ['up','down','left','right'].forEach(d =>
+        document.getElementById('btn-' + d)?.classList.remove('active-state'));
+    };
+
+    window.resetView = function() {
+      camera.position.copy(defaultCamPos);
+      camera.lookAt(0, 0, 0);
+      if (modelGroup) modelGroup.rotation.set(0, 0, 0);
+      autoTiltDir = 1;
+      document.getElementById('zoom-slider').value = 4;
+      hideExplanation();
+      if (highlighted) { unhighlightMesh(highlighted); highlighted = null; }
+    };
+
+    window.setSpeed = function(speed, el) {
+      document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+      if (el) el.classList.add('active');
+      rotateSpeed = { slow: 0.001, medium: 0.004, fast: 0.01 }[speed];
+    };
+
+    window.handleZoomSlider = function(val) {
+      const dir = camera.position.clone().normalize();
+      camera.position.copy(dir.multiplyScalar(parseFloat(val)));
+    };
+
+    // ── Manual part selection ──
+    function renderManualParts() {
+      const container = document.getElementById('manual-parts-list');
+      if (!project.parts?.length) return;
+      container.innerHTML = project.parts.map(part => {
+        const dotCls = part.isLocked ? 'part-btn-dot locked' : 'part-btn-dot';
+        const label  = part.isLocked ? part.name + ' 🔒' : part.name;
+        return `<button class="part-btn" data-name="${part.name.replace(/"/g,'&quot;')}"
+          onclick="window.__manualSelectPart('${part.name.replace(/'/g,"\\'")}')">
+          <div class="${dotCls}"></div>${label}</button>`;
+      }).join('');
+    }
+
+    window.__manualSelectPart = function(name) {
+      const mesh = allMeshes.find(m => m.name === name);
+      if (mesh) doHighlight(mesh);
+      document.querySelectorAll('.part-btn').forEach(b => b.classList.remove('active'));
+      const btn = document.querySelector(`.part-btn[data-name="${name}"]`);
+      if (btn) btn.classList.add('active');
+      showExplanation(name);
+    };
+
+    // ── Gesture state ──
+    let currentGesture  = null;
+    let lastLandmarks   = null;
+    let lastPointedPart = null;
+    let prevPinchDist   = null;
+    let prevWristX      = null;
+    let prevWristY      = null;
+
+    function onGesture(gesture, landmarks) {
+      if (gesture !== currentGesture) {
+        if (gesture !== 'PINCH') prevPinchDist = null;
+        if (gesture !== 'FIST')  { prevWristX = null; prevWristY = null; }
+        if (gesture !== 'POINT') lastPointedPart = null;
+        currentGesture = gesture;
+
+        if (gesture === 'OPEN_PALM') {
+          isRotating = !isRotating;
+          document.getElementById('btn-auto').textContent =
+            isRotating ? '⏸ Pause' : '⟳ Auto';
+          document.getElementById('mode-indicator').textContent =
+            isRotating ? '⟳ Auto-rotating' : '🎮 Manual mode';
+        }
+        if (gesture === 'FIST')  isRotating = false;
+        if (gesture === 'POINT') handlePoint();
+      }
+
+      lastLandmarks = landmarks;
+
+      // Hint bar
+      document.querySelectorAll('.hint').forEach(h => h.classList.remove('active-hint'));
+      if (gesture) document.getElementById('hint-' + gesture)?.classList.add('active-hint');
+
+      // Webcam badge
+      const badge = document.getElementById('webcam-badge');
+      const LABELS = { POINT:'👆 Select', FIST:'✊ Rotate', PINCH:'🤏 Zoom', OPEN_PALM:'🖐️ Toggle' };
+      if (gesture) {
+        badge.textContent = LABELS[gesture] || gesture;
+        badge.classList.add('visible');
+        document.getElementById('mode-indicator').textContent = '✋ Gesture mode';
+      } else {
+        badge.classList.remove('visible');
+        document.getElementById('mode-indicator').textContent =
+          isRotating ? '⟳ Auto-rotating' : '🎮 Manual mode';
+      }
+    }
+
+    function handlePoint() {
+      if (!allMeshes.length) return;
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      const camPos = camera.position.clone();
+      let best = null, bestScore = -Infinity;
+      allMeshes.forEach(mesh => {
+        const pos = new THREE.Vector3();
+        mesh.getWorldPosition(pos);
+        const toMesh    = pos.clone().sub(camPos);
+        const dist      = toMesh.length();
+        const alignment = camDir.dot(toMesh.normalize());
+        const score     = alignment * 3 - dist * 0.1;
+        if (score > bestScore) { bestScore = score; best = mesh; }
+      });
+      if (best && best.name !== lastPointedPart) {
+        lastPointedPart = best.name;
+        doHighlight(best);
+        document.querySelectorAll('.part-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector(`.part-btn[data-name="${best.name}"]`)?.classList.add('active');
+        showExplanation(best.name);
+      }
+    }
+
+    function handleGestureRotate(lm) {
+      const wx = lm[0].x, wy = lm[0].y;
+      if (prevWristX !== null && modelGroup) {
+        modelGroup.rotation.y += (wx - prevWristX) * 6;
+        modelGroup.rotation.x += (wy - prevWristY) * 6;
+        modelGroup.rotation.x = Math.max(-Math.PI * 0.75,
+                                 Math.min( Math.PI * 0.75, modelGroup.rotation.x));
+      }
+      prevWristX = wx; prevWristY = wy;
+    }
+
+    function handleGestureZoom(lm) {
+      const dist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+      if (prevPinchDist !== null) {
+        const delta = dist - prevPinchDist;
+        const dir   = camera.position.clone().normalize();
+        camera.position.addScaledVector(dir, -delta * 8);
+        const len = camera.position.length();
+        if (len < 0.8) camera.position.setLength(0.8);
+        if (len > 15)  camera.position.setLength(15);
+        document.getElementById('zoom-slider').value =
+          Math.round(camera.position.length() * 10) / 10;
+      }
+      prevPinchDist = dist;
+    }
+
+    // ── Explanation card ──
+    window.hideExplanation = function() {
+      document.getElementById('explanation-card').classList.remove('visible');
+      if (!voiceMuted) window.speechSynthesis?.cancel();
+    };
+
+    async function showExplanation(partName) {
+      const card   = document.getElementById('explanation-card');
+      const nameEl = document.getElementById('exp-part-name');
+      const textEl = document.getElementById('exp-text');
+      const srcEl  = document.getElementById('exp-source');
+
+      nameEl.textContent = partName;
+      textEl.textContent = 'Loading…';
+      srcEl.textContent  = '';
+      card.classList.add('visible');
+
+      const part = partsMap[partName];
+      let explanation, isAI = false;
+
+      if (part?.isLocked) {
+        explanation = '🔒 This part is not available.';
+      } else if (part?.explanation) {
+        explanation = part.explanation;
+      } else {
+        isAI = true;
+        explanation = await getAIExplanation(project.projectName, partName);
+      }
+
+      textEl.textContent = explanation;
+      srcEl.innerHTML = isAI
+        ? 'AI generated <span class="exp-ai-badge">Claude</span>'
+        : '✍️ Your explanation';
+      if (!voiceMuted) speak(explanation);
+    }
+
+    function speak(text) {
+      if (!window.speechSynthesis || voiceMuted) return;
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(text);
+      utt.rate  = 0.92; utt.pitch = 1; utt.volume = 1;
+      const textEl = document.getElementById('exp-text');
+      utt.onstart = () => {
+        textEl.innerHTML = text +
+          '<span class="speaking-dots"><span></span><span></span><span></span></span>';
+      };
+      utt.onend = () => { textEl.textContent = text; };
+      window.speechSynthesis.speak(utt);
+    }
+
+    // ── Start camera ──
+    window.startCamera = async function() {
+      const overlay = document.getElementById('cam-start-overlay');
+      overlay.innerHTML = '<p style="color:#a0a0b0;font-size:0.63rem;">Starting…</p>';
+      try {
+        const tracker = await createHandTracker(
+          document.getElementById('present-video'),
+          document.getElementById('present-landmark-canvas'),
+          onGesture,
+          (lm) => { lastLandmarks = lm; }
+        );
+        await tracker.start();
+        overlay.style.display = 'none';
+        document.getElementById('mode-indicator').textContent = '✋ Gesture ready';
+      } catch (err) {
+        const msg = err.name === 'NotAllowedError' ? 'Camera permission denied' : err.message;
+        overlay.innerHTML = `<p style="color:#f87171;font-size:0.63rem;">❌ ${msg}</p>`;
+      }
+    };
+  </script>
+
+</body>
+</html>

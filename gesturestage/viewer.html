@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GestureStage — Viewer</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    /* ── Welcome screen ── */
+    .welcome-screen {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 2rem; text-align: center;
+    }
+    .welcome-logo { font-size: 1.35rem; font-weight: 700; color: var(--accent); margin-bottom: 2rem; }
+    .welcome-logo span { color: var(--text-primary); }
+
+    .project-badge {
+      background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.28);
+      border-radius: 14px; padding: 1.25rem 2rem; margin-bottom: 1.75rem; max-width: 420px;
+    }
+    .project-badge h1 { font-size: 1.4rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem; }
+    .project-badge p  { font-size: 0.88rem; color: var(--text-secondary); }
+
+    /* Mode tag */
+    .mode-tag {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.3rem 0.8rem; border-radius: 20px; font-size: 0.78rem; font-weight: 500;
+      margin-bottom: 1.5rem;
+    }
+    .mode-tag.gesture { background: rgba(108,99,255,0.14); border: 1px solid rgba(108,99,255,0.3); color: var(--accent); }
+    .mode-tag.passive { background: rgba(74,222,128,0.1);  border: 1px solid rgba(74,222,128,0.3);  color: var(--success); }
+
+    /* Gesture pills */
+    .gesture-pills {
+      display: flex; gap: 0.65rem; justify-content: center;
+      flex-wrap: wrap; margin-bottom: 2.25rem; max-width: 500px;
+    }
+    .gesture-pill {
+      display: flex; align-items: center; gap: 0.35rem;
+      padding: 0.45rem 0.9rem; background: var(--bg-card);
+      border: 1px solid var(--border-color); border-radius: 20px;
+      font-size: 0.8rem; color: var(--text-secondary);
+    }
+
+    .welcome-btns { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
+
+    /* ── Viewer layout ── */
+    .viewer-layout {
+      display: none; grid-template-columns: 1fr 340px;
+      gap: 1.5rem; height: calc(100vh - 64px);
+      padding: 1.5rem;
+    }
+    .viewer-layout.active { display: grid; }
+    .viewer-canvas-wrap {
+      position: relative; background: #0d0d18;
+      border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden;
+    }
+    #viewer-canvas {
+      width: 100%; height: 100%; display: block;
+      cursor: grab; touch-action: none;
+    }
+    #viewer-canvas:active { cursor: grabbing; }
+
+    /* Right panel */
+    .viewer-panel { display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; }
+    .v-card {
+      background: var(--bg-card); border: 1px solid var(--border-color);
+      border-radius: 12px; padding: 1.25rem;
+    }
+    .v-card h3 {
+      font-size: 0.73rem; text-transform: uppercase;
+      letter-spacing: 0.5px; color: var(--text-secondary);
+      margin-bottom: 0.875rem; font-weight: 500;
+    }
+
+    /* Part pills */
+    .part-pill {
+      display: flex; align-items: center; gap: 0.55rem;
+      padding: 0.5rem 0.7rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid transparent; border-radius: 8px;
+      cursor: pointer; transition: all 0.18s;
+      font-size: 0.82rem; margin-bottom: 0.35rem;
+    }
+    .part-pill:hover  { background: rgba(108,99,255,0.09); border-color: var(--border-color); }
+    .part-pill.active { background: rgba(108,99,255,0.15); border-color: var(--accent); }
+    .part-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--accent); }
+    .locked-dot { background: var(--error); }
+
+    /* Explanation panel */
+    .exp-panel {
+      background: rgba(108,99,255,0.07);
+      border: 1px solid rgba(108,99,255,0.2);
+      border-radius: 10px; padding: 1rem;
+      margin-top: 0.75rem; display: none;
+      animation: fadeUp 0.2s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .exp-panel.visible { display: block; }
+    .exp-panel-name {
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--accent); margin-bottom: 0.4rem; font-weight: 600;
+    }
+    .exp-panel-text    { font-size: 0.86rem; color: var(--text-primary); line-height: 1.65; }
+    .exp-panel-locked  { font-size: 0.84rem; color: var(--error); }
+    .exp-panel-source  { font-size: 0.68rem; color: var(--text-secondary); margin-top: 0.4rem; }
+    .exp-ai-badge {
+      display: inline-block; font-size: 0.62rem;
+      padding: 0.08rem 0.35rem; background: rgba(108,99,255,0.2);
+      color: var(--accent); border-radius: 4px; margin-left: 0.25rem;
+    }
+
+    /* Loading overlay */
+    .v-loading {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1rem; background: rgba(10,10,15,0.95);
+      z-index: 10; transition: opacity 0.3s;
+    }
+    .v-loading.hidden { opacity: 0; pointer-events: none; }
+    .v-loading-bar { width: 160px; height: 3px; background: var(--bg-card); border-radius: 2px; overflow: hidden; }
+    .v-loading-fill { height: 100%; background: var(--accent); border-radius: 2px; width: 0%; transition: width 0.2s; }
+
+    /* Error state */
+    .v-error {
+      display: none; background: rgba(248,113,113,0.08);
+      border: 1px solid rgba(248,113,113,0.25); border-radius: 10px;
+      padding: 0.875rem; font-size: 0.82rem; color: #f87171; margin-top: 0.5rem;
+    }
+    .v-error.visible { display: block; }
+
+    /* Bottom bar */
+    .viewer-bottom {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(26,26,46,0.95); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-color);
+      padding: 0.55rem 1.5rem; display: none;
+      align-items: center; justify-content: space-between;
+      z-index: 50; font-size: 0.78rem; color: var(--text-secondary);
+    }
+    .viewer-bottom.active { display: flex; }
+
+    @media (max-width: 700px) {
+      .viewer-layout { grid-template-columns: 1fr; }
+      .viewer-canvas-wrap { height: 55vw; min-height: 220px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Welcome screen -->
+  <div class="welcome-screen" id="welcome-screen">
+    <div class="welcome-logo">Gesture<span>Stage</span></div>
+
+    <div class="project-badge">
+      <h1 id="w-project-name">Loading…</h1>
+      <p id="w-student-name"></p>
+    </div>
+
+    <!-- Mode tag injected by JS -->
+    <div id="mode-tag-wrap"></div>
+
+    <!-- Gesture guide (gesture mode only) -->
+    <div class="gesture-pills" id="gesture-pills-wrap" style="display:none;">
+      <div class="gesture-pill">👆 Point to select</div>
+      <div class="gesture-pill">✊ Fist to rotate</div>
+      <div class="gesture-pill">🤏 Pinch to zoom</div>
+      <div class="gesture-pill">🖐️ Palm to reset</div>
+    </div>
+
+    <div class="welcome-btns">
+      <button class="btn btn-primary" id="explore-btn"
+        style="padding:0.875rem 2rem;font-size:1rem;">
+        🔍 Explore project
+      </button>
+    </div>
+  </div>
+
+  <!-- Viewer nav (hidden until explore clicked) -->
+  <nav class="top-nav" id="viewer-nav" style="display:none;">
+    <div class="logo">Gesture<span>Stage</span></div>
+    <span style="font-size:0.82rem;color:#a0a0b0;" id="nav-project-name"></span>
+    <button class="btn btn-secondary" style="font-size:0.8rem;padding:0.4rem 1rem;"
+      onclick="backToWelcome()">← Back</button>
+  </nav>
+
+  <div class="viewer-layout" id="viewer-layout">
+
+    <!-- 3D canvas -->
+    <div class="viewer-canvas-wrap">
+      <canvas id="viewer-canvas"></canvas>
+      <div class="v-loading" id="v-loading">
+        <div style="font-size:2rem;">⚙️</div>
+        <p style="color:var(--text-secondary);font-size:0.88rem;" id="v-load-text">Loading model…</p>
+        <div class="v-loading-bar"><div class="v-loading-fill" id="v-load-bar"></div></div>
+      </div>
+    </div>
+
+    <!-- Right panel -->
+    <div class="viewer-panel">
+
+      <div class="v-card">
+        <h3>Project</h3>
+        <div id="v-project-info" style="font-size:0.88rem;color:var(--text-secondary);">—</div>
+      </div>
+
+      <div class="v-card" style="flex:1;">
+        <h3>Parts — click to learn</h3>
+        <div id="v-parts-list">
+          <p style="font-size:0.83rem;color:var(--text-secondary);">Loading parts…</p>
+        </div>
+        <div class="v-error" id="v-error"></div>
+        <div class="exp-panel" id="exp-panel">
+          <div class="exp-panel-name" id="exp-panel-name"></div>
+          <div class="exp-panel-text" id="exp-panel-text"></div>
+          <div class="exp-panel-source" id="exp-panel-source"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="viewer-bottom" id="viewer-bottom">
+    <span>🖱️ Drag to rotate · Scroll to zoom · Click a part to learn</span>
+    <span id="v-part-count" style="color:var(--accent);"></span>
+  </div>
+
+  <script type="module">
+    import { createScene }                         from './js/three-setup.js';
+    import { loadModel, highlightMesh, unhighlightMesh } from './js/model-loader.js';
+    import { decodeShareData }                     from './js/share.js';
+    import { getAIExplanation }                    from './js/ai-helper.js';
+    import * as THREE from 'three';
+
+    // ── Parse URL ──
+    const params  = new URLSearchParams(window.location.search);
+    const encoded = params.get('data');
+    const mode    = params.get('mode') || 'passive';
+
+    function setError(msg) {
+      document.getElementById('w-project-name').textContent = msg;
+      document.getElementById('explore-btn').style.display = 'none';
+    }
+
+    if (!encoded) { setError('Invalid link — no project data found.'); throw new Error('No share data'); }
+
+    const project = decodeShareData(encoded);
+    if (!project)  { setError('Corrupted link — could not decode project.'); throw new Error('Decode failed'); }
+
+    const partsMap = {};
+    (project.parts || []).forEach(p => { partsMap[p.name] = p; });
+
+    // ── Welcome screen ──
+    document.getElementById('w-project-name').textContent  = project.projectName;
+    document.getElementById('w-student-name').textContent  = project.studentName ? 'by ' + project.studentName : '';
+
+    // Mode tag
+    const modeTagWrap = document.getElementById('mode-tag-wrap');
+    const modeTag = document.createElement('div');
+    modeTag.className = 'mode-tag ' + (mode === 'gesture' ? 'gesture' : 'passive');
+    modeTag.textContent = mode === 'gesture' ? '👆 Gesture mode' : '🖱️ Passive mode';
+    modeTagWrap.appendChild(modeTag);
+
+    if (mode === 'gesture') {
+      document.getElementById('gesture-pills-wrap').style.display = 'flex';
+    }
+
+    // ── Back to welcome ──
+    window.backToWelcome = function() {
+      document.getElementById('welcome-screen').style.display = 'flex';
+      document.getElementById('viewer-nav').style.display    = 'none';
+      document.getElementById('viewer-layout').classList.remove('active');
+      document.getElementById('viewer-bottom').classList.remove('active');
+    };
+
+    // ── Init viewer on Explore click ──
+    let sceneReady  = false;
+    let allMeshes   = [];
+    let highlighted = null;
+
+    document.getElementById('explore-btn').addEventListener('click', async () => {
+      document.getElementById('welcome-screen').style.display = 'none';
+      document.getElementById('viewer-nav').style.display     = 'flex';
+      document.getElementById('viewer-layout').classList.add('active');
+      document.getElementById('viewer-bottom').classList.add('active');
+
+      document.getElementById('v-project-info').innerHTML =
+        `<strong style="color:#fff">${project.projectName}</strong><br>
+         <span>${project.studentName ? 'by ' + project.studentName : ''}</span>`;
+      document.getElementById('nav-project-name').textContent = project.projectName;
+
+      if (!sceneReady) await initViewer();
+    });
+
+    async function initViewer() {
+      sceneReady = true;
+      const canvas = document.getElementById('viewer-canvas');
+      const { scene, camera, controls, fitCameraToModel } = createScene(canvas);
+      controls.enabled = true;
+
+      if (project.modelType !== 'template') {
+        document.getElementById('v-load-text').textContent = 'Custom models cannot be shared via link yet.';
+        return;
+      }
+
+      try {
+        const { meshes, box } = await loadModel(scene, project.modelUrl, (pct) => {
+          document.getElementById('v-load-bar').style.width  = pct + '%';
+          document.getElementById('v-load-text').textContent = 'Loading… ' + pct + '%';
+        });
+
+        allMeshes = meshes;
+        fitCameraToModel(box);
+        document.getElementById('v-loading').classList.add('hidden');
+
+        setupInteraction(canvas, camera, meshes);
+        renderPartsList();
+
+        const explained = (project.parts || []).filter(p => p.explanation && !p.isLocked).length;
+        document.getElementById('v-part-count').textContent = explained + ' parts annotated';
+
+      } catch (err) {
+        document.getElementById('v-load-text').textContent = '❌ ' + err.message;
+        console.error(err);
+      }
+    }
+
+    // ── Click + touch interaction ──
+    function setupInteraction(canvas, camera, meshes) {
+      const rc    = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      let downX = 0, downY = 0;
+
+      function raycast(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x =  ((clientX - rect.left) / rect.width)  * 2 - 1;
+        mouse.y = -((clientY - rect.top)  / rect.height) * 2 + 1;
+        rc.setFromCamera(mouse, camera);
+        const hits = rc.intersectObjects(meshes, true);
+        if (hits.length > 0) selectViewerPart(hits[0].object);
+      }
+
+      canvas.addEventListener('mousedown', e => { downX = e.clientX; downY = e.clientY; });
+      canvas.addEventListener('mouseup',   e => {
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+        raycast(e.clientX, e.clientY);
+      });
+      canvas.addEventListener('touchend', e => {
+        const t = e.changedTouches[0];
+        raycast(t.clientX, t.clientY);
+      });
+    }
+
+    function selectViewerPart(mesh) {
+      if (highlighted) unhighlightMesh(highlighted);
+      highlightMesh(mesh);
+      highlighted = mesh;
+
+      document.querySelectorAll('.part-pill').forEach(p => p.classList.remove('active'));
+      const pill = document.querySelector(`[data-mesh="${CSS.escape(mesh.name)}"]`);
+      if (pill) { pill.classList.add('active'); pill.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+
+      showViewerExplanation(mesh.name);
+    }
+
+    async function showViewerExplanation(partName) {
+      const panel  = document.getElementById('exp-panel');
+      const nameEl = document.getElementById('exp-panel-name');
+      const textEl = document.getElementById('exp-panel-text');
+      const srcEl  = document.getElementById('exp-panel-source');
+
+      nameEl.textContent = partName;
+      panel.classList.add('visible');
+
+      const part = partsMap[partName];
+      if (part?.isLocked) {
+        textEl.className   = 'exp-panel-locked';
+        textEl.textContent = '🔒 Not available';
+        srcEl.textContent  = '';
+        return;
+      }
+
+      textEl.className = 'exp-panel-text';
+
+      if (part?.explanation) {
+        textEl.textContent = part.explanation;
+        srcEl.textContent  = '✍️ Presenter\'s note';
+      } else {
+        textEl.textContent = 'Loading AI explanation…';
+        srcEl.textContent  = '';
+        try {
+          const ai = await getAIExplanation(project.projectName, partName);
+          textEl.textContent = ai;
+          srcEl.innerHTML    = 'AI generated <span class="exp-ai-badge">Claude</span>';
+        } catch (e) {
+          textEl.textContent = 'Could not load explanation.';
+        }
+      }
+    }
+
+    // ── Parts list ──
+    function renderPartsList() {
+      const container = document.getElementById('v-parts-list');
+      if (!project.parts?.length) {
+        container.innerHTML =
+          '<p style="font-size:0.83rem;color:var(--text-secondary);">No parts annotated yet.</p>';
+        return;
+      }
+      container.innerHTML = project.parts.map(part => {
+        const dotCls = part.isLocked ? 'part-dot locked-dot' : 'part-dot';
+        const label  = part.isLocked ? part.name + ' 🔒' : part.name;
+        return `<div class="part-pill" data-mesh="${part.name.replace(/"/g,'&quot;')}"
+          data-name="${part.name.replace(/"/g,'&quot;')}"
+          onclick="window.__viewPart('${part.name.replace(/'/g,"\\'")}')">
+          <div class="${dotCls}"></div><span>${label}</span></div>`;
+      }).join('');
+    }
+
+    window.__viewPart = (name) => {
+      const mesh = allMeshes.find(m => m.name === name);
+      if (mesh) selectViewerPart(mesh);
+      else showViewerExplanation(name);
+    };
+  </script>
+
+</body>
+</html>

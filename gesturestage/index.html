@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GestureStage — Setup</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    /* ── Template cards ── */
+    .tpl-grid { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.5rem; }
+
+    .tpl-card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.9rem 1.1rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.15s;
+      user-select: none;
+    }
+    .tpl-card:hover {
+      background: rgba(108,99,255,0.08);
+      border-color: rgba(108,99,255,0.4);
+      transform: translateX(3px);
+    }
+    .tpl-card.selected {
+      background: rgba(108,99,255,0.14);
+      border-color: #6c63ff;
+      transform: translateX(3px);
+    }
+    .tpl-icon   { font-size: 1.8rem; width: 44px; text-align: center; flex-shrink: 0; }
+    .tpl-body   { flex: 1; min-width: 0; }
+    .tpl-name   { font-size: 0.95rem; font-weight: 600; color: #fff; margin-bottom: 0.15rem; }
+    .tpl-desc   { font-size: 0.8rem; color: #a0a0b0; margin-bottom: 0.3rem; }
+    .tpl-tags   { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+    .tpl-tag    {
+      font-size: 0.66rem; padding: 0.1rem 0.4rem;
+      background: rgba(108,99,255,0.18); color: #8d87ff;
+      border-radius: 4px; font-weight: 500;
+    }
+    .tpl-check  {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.15);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem; color: transparent; flex-shrink: 0;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .tpl-card.selected .tpl-check { background: #6c63ff; border-color: #6c63ff; color: #fff; }
+
+    /* ── Section label ── */
+    .section-label {
+      font-size: 0.7rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      color: #a0a0b0; margin-bottom: 1rem;
+    }
+
+    /* ── Advanced toggle ── */
+    .adv-toggle {
+      display: flex; align-items: center; gap: 0.5rem;
+      cursor: pointer; color: #a0a0b0; font-size: 0.83rem;
+      padding: 0.7rem 0;
+      border-top: 1px solid rgba(108,99,255,0.15);
+      margin-top: 0.5rem;
+      transition: color 0.15s;
+    }
+    .adv-toggle:hover { color: #8d87ff; }
+    .adv-body { display: none; margin-top: 0.75rem; }
+    .adv-body.open { display: block; }
+
+    /* ── Validation error hint ── */
+    .field-error {
+      font-size: 0.75rem; color: #f87171;
+      margin-top: 0.3rem; display: none;
+    }
+    .field-error.visible { display: block; }
+    input.invalid { border-color: #f87171 !important; }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <div class="logo">Gesture<span>Stage</span></div>
+    <span style="font-size:0.8rem;color:#a0a0b0;">Hackathon presentations, reimagined</span>
+  </nav>
+
+  <div class="page-container" style="max-width:680px;">
+
+    <div class="progress-steps">
+      <div class="step active"><div class="step-num">1</div><span>Setup</span></div>
+      <div class="step-line"></div>
+      <div class="step"><div class="step-num">2</div><span>Annotate</span></div>
+      <div class="step-line"></div>
+      <div class="step"><div class="step-num">3</div><span>Practice</span></div>
+      <div class="step-line"></div>
+      <div class="step"><div class="step-num">4</div><span>Present</span></div>
+    </div>
+
+    <h1 class="page-title" style="margin-bottom:0.4rem;">Set up your presentation</h1>
+    <p class="page-subtitle">Pick your hardware type — a 3D model loads automatically.</p>
+
+    <!-- Project details -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="section-label">Your project</div>
+
+      <div class="form-group">
+        <label for="project-name">Project name <span style="color:#f87171;">*</span></label>
+        <input type="text" id="project-name"
+          placeholder="e.g. Smart Irrigation System" autocomplete="off" />
+        <div class="field-error" id="err-project">Please enter a project name</div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="student-name">Your name</label>
+        <input type="text" id="student-name"
+          placeholder="e.g. Rahul Sharma" autocomplete="off" />
+      </div>
+    </div>
+
+    <!-- Hardware picker -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="section-label">What hardware are you presenting?</div>
+      <p style="font-size:0.82rem;color:#a0a0b0;margin:-0.5rem 0 1.1rem;">
+        Select the closest match — 3D model loads instantly, no file needed.
+      </p>
+
+      <div class="tpl-grid" id="tpl-grid"></div>
+
+      <!-- Custom model upload -->
+      <div class="adv-toggle" id="adv-toggle" onclick="toggleAdv()">
+        <span id="adv-arrow">▸</span>
+        <span>I have a custom 3D model (.glb file)</span>
+      </div>
+      <div class="adv-body" id="adv-body">
+        <div class="drop-zone" id="drop-zone">
+          <input type="file" id="file-input" accept=".glb,.gltf"
+            style="position:absolute;inset:0;opacity:0;cursor:pointer;" />
+          <span class="drop-zone-icon" id="dz-icon">📂</span>
+          <h3 id="dz-title">Drop your .glb or .gltf file here</h3>
+          <p id="dz-subtitle">or click to browse</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;padding-bottom:3rem;">
+      <button class="btn btn-primary" id="continue-btn" disabled
+        style="padding:0.875rem 2rem;font-size:1rem;">
+        Continue to Annotate →
+      </button>
+    </div>
+
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    function toggleAdv() {
+      const body  = document.getElementById('adv-body');
+      const arrow = document.getElementById('adv-arrow');
+      arrow.textContent = body.classList.toggle('open') ? '▾' : '▸';
+    }
+  </script>
+
+  <script type="module">
+    import { saveProject, createNewProject,
+             fileToArrayBuffer, saveModelData } from './js/storage.js';
+
+    const TEMPLATES = [
+      {
+        id: 'arduino', name: 'Arduino / Microcontroller',
+        icon: '🔵', desc: 'Sensor projects, IoT, automation',
+        tags: ['IoT', 'Sensors', 'Automation'],
+        url: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/BoxTextured/glTF-Binary/BoxTextured.glb',
+        hints: ['Microcontroller chip', 'Digital pins', 'Analog pins', 'USB port', 'Power pins', 'Reset button'],
+      },
+      {
+        id: 'raspberry-pi', name: 'Raspberry Pi / SBC',
+        icon: '🟢', desc: 'Linux projects, computer vision, AI',
+        tags: ['Linux', 'AI', 'Camera'],
+        url: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Avocado/glTF-Binary/Avocado.glb',
+        hints: ['CPU', 'GPIO pins', 'USB ports', 'HDMI port', 'Camera slot', 'Power input'],
+      },
+      {
+        id: 'robot-arm', name: 'Robot Arm',
+        icon: '🦾', desc: 'Servo arms, pick & place, automation',
+        tags: ['Robotics', 'Servo', 'Actuators'],
+        url: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/RiggedFigure/glTF-Binary/RiggedFigure.glb',
+        hints: ['Base motor', 'Shoulder joint', 'Elbow joint', 'Wrist', 'Gripper', 'Control board'],
+      },
+      {
+        id: 'sensor-circuit', name: 'Sensor & Circuit',
+        icon: '⚡', desc: 'Breadboard circuits, sensor arrays',
+        tags: ['Breadboard', 'Sensors', 'Prototyping'],
+        url: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Duck/glTF-Binary/Duck.glb',
+        hints: ['Power rail', 'Ground rail', 'Sensor module', 'Resistors', 'LED array', 'Jumper wires'],
+      },
+      {
+        id: 'iot-system', name: 'IoT / Smart System',
+        icon: '💧', desc: 'Smart irrigation, weather stations, home automation',
+        tags: ['IoT', 'Wireless', 'Cloud'],
+        url: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/ToyCar/glTF-Binary/ToyCar.glb',
+        hints: ['WiFi module', 'Soil sensor', 'Water pump', 'Relay switch', 'Power supply', 'Control unit'],
+      },
+    ];
+
+    let selectedTemplate = null;
+    let selectedFile     = null;
+    const continueBtn    = document.getElementById('continue-btn');
+    const toastEl        = document.getElementById('toast');
+
+    // ── Render template cards ──
+    const grid = document.getElementById('tpl-grid');
+    TEMPLATES.forEach(tpl => {
+      const card = document.createElement('div');
+      card.className  = 'tpl-card';
+      card.dataset.id = tpl.id;
+      card.innerHTML  = `
+        <div class="tpl-icon">${tpl.icon}</div>
+        <div class="tpl-body">
+          <div class="tpl-name">${tpl.name}</div>
+          <div class="tpl-desc">${tpl.desc}</div>
+          <div class="tpl-tags">${tpl.tags.map(t => `<span class="tpl-tag">${t}</span>`).join('')}</div>
+        </div>
+        <div class="tpl-check">✓</div>
+      `;
+      card.addEventListener('click', () => selectTemplate(tpl, card));
+      grid.appendChild(card);
+    });
+
+    function selectTemplate(tpl, card) {
+      grid.querySelectorAll('.tpl-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedTemplate = tpl;
+      selectedFile     = null;
+      // Reset drop zone
+      resetDropZone();
+      updateContinueBtn(tpl.name);
+    }
+
+    // ── File upload ──
+    const dropZone  = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+
+    dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', ()  => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', e => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['glb','gltf'].includes(ext)) {
+        showToast('❌ Need a .glb or .gltf file'); return;
+      }
+      // File size guard: warn if >20 MB
+      if (file.size > 20 * 1024 * 1024) {
+        showToast('⚠️ Large file — may be slow to load');
+      }
+      selectedFile     = file;
+      selectedTemplate = null;
+      grid.querySelectorAll('.tpl-card').forEach(c => c.classList.remove('selected'));
+      dropZone.classList.add('file-selected');
+      document.getElementById('dz-icon').textContent     = '✅';
+      document.getElementById('dz-title').textContent    = file.name;
+      document.getElementById('dz-subtitle').textContent =
+        `${(file.size/1024/1024).toFixed(2)} MB — ready`;
+      updateContinueBtn(file.name);
+      showToast(`✅ "${file.name}" ready`);
+    }
+
+    function resetDropZone() {
+      document.getElementById('dz-icon').textContent     = '📂';
+      document.getElementById('dz-title').textContent    = 'Drop your .glb or .gltf file here';
+      document.getElementById('dz-subtitle').textContent = 'or click to browse';
+      dropZone.classList.remove('file-selected');
+    }
+
+    function updateContinueBtn(label) {
+      continueBtn.disabled    = false;
+      continueBtn.textContent = `Continue with ${label} →`;
+    }
+
+    // ── Input validation helpers ──
+    function showFieldError(id, show) {
+      const el    = document.getElementById('err-' + id);
+      const input = document.getElementById(id);
+      if (!el || !input) return;
+      el.classList.toggle('visible', show);
+      input.classList.toggle('invalid', show);
+    }
+
+    document.getElementById('project-name').addEventListener('input', () => {
+      showFieldError('project', false);
+    });
+
+    // ── Continue ──
+    continueBtn.addEventListener('click', async () => {
+      const projectName = document.getElementById('project-name').value.trim();
+      const studentName = document.getElementById('student-name').value.trim();
+
+      // Validate
+      if (!projectName) {
+        showFieldError('project', true);
+        document.getElementById('project-name').focus();
+        return;
+      }
+      if (!selectedTemplate && !selectedFile) {
+        showToast('⚠️ Pick a hardware type above');
+        return;
+      }
+
+      continueBtn.disabled    = true;
+      continueBtn.textContent = 'Saving…';
+
+      try {
+        const project = createNewProject(projectName, studentName);
+
+        if (selectedFile) {
+          const buffer = await fileToArrayBuffer(selectedFile);
+          await saveModelData(buffer);
+          project.modelType = 'upload';
+          project.modelName = selectedFile.name;
+        } else {
+          project.modelType  = 'template';
+          project.templateId = selectedTemplate.id;
+          project.modelUrl   = selectedTemplate.url;
+          project.modelName  = selectedTemplate.name;
+          project.partHints  = selectedTemplate.hints;
+        }
+
+        if (!saveProject(project)) throw new Error('Storage save failed — browser storage may be full');
+
+        showToast('✅ Saved! Loading…');
+        setTimeout(() => { window.location.href = 'train.html'; }, 600);
+
+      } catch (err) {
+        console.error(err);
+        showToast('❌ ' + err.message);
+        continueBtn.disabled    = false;
+        continueBtn.textContent = 'Continue to Annotate →';
+      }
+    });
+
+    // Allow Enter key on inputs to proceed
+    ['project-name','student-name'].forEach(id => {
+      document.getElementById(id)?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') continueBtn.click();
+      });
+    });
+
+    // ── Toast ──
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3000);
+    }
+  </script>
+
+</body>
+</html>
