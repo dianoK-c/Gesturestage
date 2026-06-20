@@ -87,4 +87,3 @@ GestureStage solves this by providing:
 
 
 
-MIT License****
